@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2>Métricas de Jira IT</h2>
+
+<h3>📌 Tareas por estado</h3>
+<ul>
+    {% for estado, total in por_estado %}
+        <li>{{ estado }}: {{ total }}</li>
+    {% endfor %}
+</ul>
+
+<h3>👤 Tareas por usuario</h3>
+<ul>
+    {% for user, total in por_usuario %}
+        <li>{{ user }}: {{ total }}</li>
+    {% endfor %}
+</ul>
+
+<h3>📁 Tareas por proyecto</h3>
+<ul>
+    {% for proyecto, total in por_proyecto %}
+        <li>{{ proyecto }}: {{ total }}</li>
+    {% endfor %}
+</ul>
+
+{% endblock %}

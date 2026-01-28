@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+.board { display:flex; gap:20px; margin-bottom:40px; }
+
+.columna {
+    width:25%;
+    background:#f9fafb;
+    padding:10px;
+    border-radius:8px;
+    min-height:220px;
+}
+
+.columna h4 { margin-bottom:10px; }
+
+.card.tarea {
+    background:white;
+    padding:10px;
+    border-radius:6px;
+    margin-bottom:8px;
+    border:1px solid #ddd;
+    cursor:grab;
+    animation:fadeSlideIn .25s ease both;
+    transition:transform .18s ease, box-shadow .18s ease, opacity .18s ease;
+}
+
+.card.tarea:hover {
+    transform:translateY(-2px);
+    box-shadow:0 6px 14px rgba(0,0,0,.08);
+}
+
+.card.tarea.dragging {
+    opacity:.85;
+    transform:scale(1.05);
+    box-shadow:0 14px 28px rgba(0,0,0,.18);
+    cursor:grabbing;
+}
+
+@keyframes fadeSlideIn {
+    from { opacity:0; transform:translateY(8px); }
+    to { opacity:1; transform:translateY(0); }
+}
+
+.placeholder {
+    height:62px;
+    background:#e5e7eb;
+    border-radius:6px;
+    margin-bottom:8px;
+}
+
+.badge-prioridad {
+    display:inline-block;
+    padding:2px 8px;
+    border-radius:10px;
+    font-size:11px;
+    font-weight:bold;
+    text-transform:uppercase;
+    margin-top:6px;
+}
+
+.prio-alta  { background:#fee2e2; color:#b91c1c; }
+.prio-media { background:#fef3c7; color:#92400e; }
+.prio-baja  { background:#dcfce7; color:#166534; }
+
+.sub-progress { margin-top:6px; }
+.sub-progress-text { font-size:12px; color:#555; margin-bottom:3px; }
+
+.sub-progress-bar {
+    height:6px;
+    background:#e5e7eb;
+    border-radius:4px;
+    overflow:hidden;
+}
+
+.sub-progress-fill {
+    height:6px;
+    background:#22c55e;
+    width:0%;
+    transition:width .35s ease;
+}
+
+.bloqueada {
+    margin-top:6px;
+    font-size:12px;
+    color:#dc2626;
+    font-weight:600;
+    background:#fee2e2;
+    padding:4px 6px;
+    border-radius:6px;
+}
+
+.vacio { font-style:italic; color:#888; }
+</style>
+
+<h2>
+{% if proyecto %} 🧩 Proyecto – {{ proyecto.nombre }}
+{% elif modo == "admin" %} 🛠 Board general
+{% else %} 📌 Mi trabajo
+{% endif %}
+</h2>
+
+{% if proyecto and current_user.rol == "admin" %}
+<form method="POST" action="/crear_tarea/{{ proyecto.id }}" style="margin-bottom:20px">
+    <input name="titulo" placeholder="Título de la tarea" required>
+
+    <select name="prioridad">
+        <option value="baja">Baja</option>
+        <option value="media" selected>Media</option>
+        <option value="alta">Alta</option>
+    </select>
+
+    <select name="usuario_id">
+        {% for u in usuarios %}
+            <option value="{{ u.id }}">{{ u.username }}</option>
+        {% endfor %}
+    </select>
+
+    <button>➕ Crear tarea</button>
+</form>
+<hr>
+{% endif %}
+
+{% if swimlanes %}
+{% for usuario, columnas in swimlanes.items() %}
+<h3>👤 {{ usuario }}</h3>
+
+<div class="board">
+{% for estado, titulo in {
+    "todo":"📝 Por hacer",
+    "doing":"⚙ En curso",
+    "review":"🔍 En revisión",
+    "done":"✅ Finalizado"
+}.items() %}
+
+<div class="columna" data-estado="{{ estado }}">
+    <h4>{{ titulo }}</h4>
+
+    {% for t in columnas[estado] %}
+    {% set prio = (t.prioridad or "media")|lower %}
+    {% set hechas, total = t.progreso_subtareas() %}
+
+    <div class="card tarea"
+         draggable="true"
+         data-id="{{ t.id }}"
+         data-bloqueada="{{ '1' if t.esta_bloqueada() else '0' }}">
+
+        <b>{{ t.titulo }}</b><br>
+        {{ t.descripcion or "" }}
+
+        {% if t.esta_bloqueada() %}
+        <div class="bloqueada">
+            🔒 Bloqueada por:
+            {% for b in t.tareas_que_me_bloquean() %}
+                {{ b.titulo }}{% if not loop.last %}, {% endif %}
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if total > 0 %}
+        <div class="sub-progress">
+            <div class="sub-progress-text">
+                📊 {{ hechas }} / {{ total }} subtareas
+            </div>
+            <div class="sub-progress-bar">
+                <div class="sub-progress-fill"
+                     data-progress="{{ (hechas / total * 100)|round }}">
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <div>
+            <span class="badge-prioridad prio-{{ prio }}">{{ prio }}</span>
+        </div>
+
+        <div style="margin-top:6px">
+            <a href="/tarea/{{ t.id }}">✏ Abrir</a>
+        </div>
+    </div>
+    {% else %}
+        <div class="vacio">Vacío</div>
+    {% endfor %}
+</div>
+
+{% endfor %}
+</div>
+<hr>
+{% endfor %}
+{% else %}
+<p><i>No hay tareas.</i></p>
+{% endif %}
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+let dragged = null;
+let origenColumna = null;
+const placeholder = document.createElement("div");
+placeholder.className = "placeholder";
+
+function actualizarBarras(){
+    document.querySelectorAll(".sub-progress-fill").forEach(bar=>{
+        bar.style.width = bar.dataset.progress ? bar.dataset.progress+"%" : "0%";
+    });
+}
+
+function limpiarVacios(){
+    document.querySelectorAll(".columna").forEach(col=>{
+        const tareas = col.querySelectorAll(".tarea").length;
+        const vacio = col.querySelector(".vacio");
+
+        if(tareas === 0 && !vacio){
+            col.insertAdjacentHTML("beforeend", '<div class="vacio">Vacío</div>');
+        }
+        if(tareas > 0 && vacio){
+            vacio.remove();
+        }
+    });
+}
+
+document.querySelectorAll(".tarea").forEach(card=>{
+    card.addEventListener("dragstart",()=>{
+        dragged = card;
+        origenColumna = card.closest(".columna");
+        card.classList.add("dragging");
+        setTimeout(()=>card.style.display="none",0);
+    });
+
+    card.addEventListener("dragend",()=>{
+        card.classList.remove("dragging");
+        card.style.display="block";
+        placeholder.remove();
+    });
+});
+
+document.querySelectorAll(".columna").forEach(col=>{
+    col.addEventListener("dragover",e=>{
+        e.preventDefault();
+        const after = getAfter(col,e.clientY);
+        if(!after) col.appendChild(placeholder);
+        else col.insertBefore(placeholder,after);
+    });
+
+    col.addEventListener("drop",e=>{
+        e.preventDefault();
+        if(!dragged) return;
+
+        if(dragged.dataset.bloqueada === "1"){
+            alert("Esta tarea está bloqueada.");
+            placeholder.remove();
+            return;
+        }
+
+        // ✅ mover visual inmediato
+        col.insertBefore(dragged,placeholder);
+        placeholder.remove();
+        limpiarVacios();
+
+        const estado = col.dataset.estado;
+        const orden = [...col.querySelectorAll(".tarea")]
+            .map((el,i)=>({id:parseInt(el.dataset.id),orden:i}));
+
+        fetch("/api/reordenar_tareas",{
+            method:"POST",
+            headers:{ "Content-Type":"application/json" },
+            body:JSON.stringify({estado,orden})
+        })
+        .then(res=>res.json())
+        .then(data=>{
+            if(!data.ok){
+                alert(data.error);
+                location.reload();
+                return;
+            }
+
+            dragged.dataset.bloqueada="0";
+
+            // 🔓 desbloqueos automáticos
+            if(data.desbloqueadas){
+                data.desbloqueadas.forEach(id=>{
+                    const card=document.querySelector(`.tarea[data-id='${id}']`);
+                    if(!card) return;
+
+                    const lock=card.querySelector(".bloqueada");
+                    if(lock) lock.remove();
+
+                    card.dataset.bloqueada="0";
+
+                    card.style.boxShadow="0 0 0 2px #22c55e";
+                    card.style.transform="scale(1.02)";
+                    setTimeout(()=>{
+                        card.style.boxShadow="";
+                        card.style.transform="";
+                    },600);
+                });
+            }
+
+            limpiarVacios(); // 🔥 CLAVE
+        });
+    });
+});
+
+function getAfter(container,y){
+    const cards=[...container.querySelectorAll(".tarea:not(.dragging)")];
+    return cards.reduce((closest,child)=>{
+        const box=child.getBoundingClientRect();
+        const offset=y-box.top-box.height/2;
+        if(offset<0 && offset>closest.offset){
+            return{offset,element:child};
+        }
+        return closest;
+    },{offset:-Infinity}).element;
+}
+
+actualizarBarras();
+limpiarVacios();
+
+});
+</script>
+
+
+{% endblock %}

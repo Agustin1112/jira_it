@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Jira IT</title>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f0f2f5;
+        }
+
+        /* =====================
+           NAVBAR
+        ===================== */
+        .navbar {
+            background: #0052cc;
+            color: white;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .navbar a {
+            color: white;
+            text-decoration: none;
+            margin-left: 14px;
+            font-weight: 500;
+        }
+
+        .navbar a:hover {
+            text-decoration: underline;
+        }
+
+        .container {
+            padding: 20px;
+        }
+
+        a {
+            color: #0052cc;
+            text-decoration: none;
+        }
+
+        /* =====================
+           CARDS
+        ===================== */
+        .card {
+            background: white;
+            padding: 10px;
+            margin: 8px 0;
+            border-radius: 5px;
+        }
+
+        /* === Prioridades (borde legacy) === */
+        .card.alta { border-left: 6px solid orange; }
+        .card.media { border-left: 6px solid gold; }
+        .card.baja { border-left: 6px solid green; }
+        .card.vencida { border-left: 6px solid red; }
+
+        /* =====================
+           SUBTAREAS – estilo Jira
+        ===================== */
+        .subtareas {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .subtarea-card {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f9fafb;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 8px 12px;
+        }
+
+        .subtarea-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .subtarea-meta {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .subtarea-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* =====================
+           BADGES DE ESTADO
+        ===================== */
+        .badge {
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: capitalize;
+        }
+
+        .badge.todo { background: #e5e7eb; color: #111; }
+        .badge.doing { background: #fde68a; color: #92400e; }
+        .badge.review { background: #bfdbfe; color: #1e40af; }
+        .badge.done { background: #bbf7d0; color: #065f46; }
+
+        /* =====================
+           BADGES DE PRIORIDAD (GLOBAL)
+           👉 ADMIN + USUARIO
+        ===================== */
+        .badge-prioridad {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin-top: 6px;
+        }
+
+        .prio-alta {
+            background: #fee2e2;
+            color: #b91c1c;
+            border: 1px solid #fca5a5;
+        }
+
+        .prio-media {
+            background: #fef3c7;
+            color: #92400e;
+            border: 1px solid #fcd34d;
+        }
+
+        .prio-baja {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #86efac;
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- =====================
+     NAVBAR
+===================== -->
+<div class="navbar">
+    <div>
+        <b>Jira IT</b>
+    </div>
+
+    <div>
+        {% if current_user.is_authenticated %}
+
+            <!-- SIEMPRE -->
+            <a href="/dashboard">Dashboard</a>
+
+            <!-- 👤 USUARIO NORMAL -->
+            {% if current_user.rol != "admin" %}
+                <a href="/mi_trabajo">📌 Mi trabajo</a>
+            {% endif %}
+
+            <!-- 👑 ADMIN -->
+            {% if current_user.rol == "admin" %}
+                <a href="/admin/tareas">🛠 Tareas</a>
+                <a href="/metricas">Métricas</a>
+                <a href="/graficos">Gráficos</a>
+                <a href="/admin/tiempos">⏱ Horas</a>
+                <a href="/admin/usuarios">👤 Usuarios</a>
+                <a href="/admin/board">🧩 Board</a>
+                <a href="/admin/tareas">📋 Tabla</a>
+            {% endif %}
+
+            <a href="/logout">Salir</a>
+
+        {% endif %}
+    </div>
+</div>
+
+<!-- =====================
+     CONTENIDO
+===================== -->
+<div class="container">
+    {% block content %}{% endblock %}
+</div>
+
+</body>
+</html>

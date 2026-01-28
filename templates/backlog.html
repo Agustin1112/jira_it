@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- BACKLOG VERSION TEST 123 -->
+
+<h2>📋 Backlog — {{ proyecto.nombre }}</h2>
+
+<a href="/proyecto/{{ proyecto.id }}">← Volver al tablero</a>
+
+<hr>
+
+<!-- =======================
+     CREAR NUEVA TAREA
+======================= -->
+<h3>➕ Crear nueva tarea</h3>
+
+<form method="POST" action="/crear_tarea/{{ proyecto.id }}" style="display:flex; gap:10px; flex-wrap:wrap">
+
+    <input name="titulo" placeholder="Título" required>
+
+    <input name="descripcion" placeholder="Descripción">
+
+    <select name="usuario_id" required>
+        {% for u in usuarios %}
+            <option value="{{ u.id }}">{{ u.username }}</option>
+        {% endfor %}
+    </select>
+
+    <select name="prioridad">
+        <option value="baja">Baja</option>
+        <option value="media" selected>Media</option>
+        <option value="alta">Alta</option>
+    </select>
+
+    <input type="date" name="fecha_limite">
+
+    <button>Crear</button>
+</form>
+
+<hr>
+
+<!-- =======================
+     LISTADO DE TAREAS
+======================= -->
+
+{% for t in tareas %}
+<div class="card" style="margin-bottom:10px">
+    <b>{{ t.titulo }}</b><br>
+    {{ t.descripcion or "" }}<br>
+
+    👤 {{ t.usuario.username if t.usuario else "Sin asignar" }}<br>
+    ⚡ {{ t.prioridad }}<br>
+    📅 {{ t.fecha_limite if t.fecha_limite else "sin fecha" }}<br>
+
+    {% if t.sprint_id %}
+        🏃 En sprint
+    {% else %}
+        <a href="/agregar_a_sprint/{{ t.id }}">➕ Agregar al sprint</a>
+    {% endif %}
+
+    <br>
+    <a href="/tarea/{{ t.id }}">✏ Abrir</a>
+</div>
+{% else %}
+<i>No hay tareas todavía</i>
+{% endfor %}
+
+{% endblock %}

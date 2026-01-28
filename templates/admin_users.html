@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2>👥 Administración de usuarios</h2>
+
+<!-- =========================
+     CREAR USUARIO
+========================= -->
+<h3>➕ Crear usuario</h3>
+
+<form method="POST" style="display:flex; gap:10px; flex-wrap:wrap">
+    <input name="username" placeholder="Usuario" required>
+    <input name="password" placeholder="Contraseña" required>
+
+    <select name="rol">
+        <option value="user">Usuario</option>
+        <option value="admin">Admin</option>
+    </select>
+
+    <button>Crear</button>
+</form>
+
+<hr>
+
+<!-- =========================
+     LISTADO DE USUARIOS
+========================= -->
+<h3>Usuarios existentes</h3>
+
+<table border="1" cellpadding="8" cellspacing="0" width="100%">
+<tr style="background:#f3f4f6">
+    <th>ID</th>
+    <th>Usuario</th>
+    <th>Rol</th>
+</tr>
+
+{% for u in usuarios %}
+<tr>
+    <td>{{ u.id }}</td>
+    <td>{{ u.username }}</td>
+    <td>
+        {% if u.rol == "admin" %}
+            🛡 Admin
+        {% else %}
+            👤 Usuario
+        {% endif %}
+    </td>
+</tr>
+{% endfor %}
+</table>
+
+{% endblock %}

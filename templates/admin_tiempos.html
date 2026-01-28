@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2>⏱️ Panel Admin — Tiempo trabajado</h2>
+
+{% for usuario, info in data.items() %}
+
+<div class="card" style="margin-bottom:20px">
+    <h3>👤 {{ usuario }}</h3>
+
+    <p>
+        <b>Total:</b>
+        {{ (info.total // 3600) }}h
+        {{ ((info.total % 3600) // 60) }}m
+    </p>
+
+    <table width="100%" border="1" cellpadding="6" cellspacing="0">
+        <tr style="background:#f3f4f6">
+            <th>Tarea</th>
+            <th>Tiempo</th>
+        </tr>
+
+        {% for t in info.tareas %}
+        <tr>
+            <td>{{ t.tarea }}</td>
+            <td>
+                {{ (t.segundos // 3600) }}h
+                {{ ((t.segundos % 3600) // 60) }}m
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+
+{% else %}
+<i>No hay tiempos registrados</i>
+{% endfor %}
+
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2>
+    {% if current_user.rol == "admin" %}
+        Proyectos
+    {% else %}
+        Mis Proyectos
+    {% endif %}
+</h2>
+
+<!-- =====================
+     CREAR PROYECTO (SOLO ADMIN)
+===================== -->
+{% if current_user.rol == "admin" %}
+<form method="POST" action="/crear_proyecto">
+    <input name="nombre" placeholder="Nombre del proyecto" required>
+    <input name="descripcion" placeholder="Descripción">
+    <button>Crear</button>
+</form>
+
+<hr>
+{% endif %}
+
+<!-- =====================
+     LISTA DE PROYECTOS
+===================== -->
+{% for p in proyectos %}
+    <div class="card">
+        <a href="/proyecto/{{ p.id }}"><b>{{ p.nombre }}</b></a><br>
+        {{ p.descripcion }}
+    </div>
+{% else %}
+    <i>No hay proyectos disponibles</i>
+{% endfor %}
+
+{% endblock %}

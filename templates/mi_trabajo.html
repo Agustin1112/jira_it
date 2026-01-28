@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+.board {
+    display: flex;
+    gap: 20px;
+}
+
+.columna {
+    width: 25%;
+    background: #f9fafb;
+    padding: 10px;
+    border-radius: 8px;
+    min-height: 300px;
+}
+
+.card.tarea {
+    background: white;
+    padding: 10px;
+    border-radius: 6px;
+    margin-bottom: 8px;
+    border: 1px solid #ddd;
+}
+
+.badge-prioridad {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: bold;
+    text-transform: uppercase;
+    margin-top: 4px;
+}
+
+.prio-alta {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.prio-media {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.prio-baja {
+    background: #dcfce7;
+    color: #166534;
+}
+</style>
+
+<h2>📌 Mi trabajo</h2>
+<p>Todas tus tareas, en todos los proyectos</p>
+
+<div class="board">
+
+{% for estado, titulo in {
+    "todo":"📝 Por hacer",
+    "doing":"⚙ En curso",
+    "review":"🔍 En revisión",
+    "done":"✅ Finalizado"
+}.items() %}
+
+<div class="columna">
+    <h4>{{ titulo }}</h4>
+
+    {% for t in columnas[estado] %}
+    <div class="card tarea">
+
+        <b>{{ t.titulo }}</b><br>
+        <small>📁 {{ t.proyecto.nombre }}</small><br>
+
+        {% set prio = (t.prioridad or "media")|lower %}
+        <span class="badge-prioridad prio-{{ prio }}">
+            {{ prio }}
+        </span>
+
+        {% if t.subtareas %}
+        <div style="font-size:12px; margin-top:4px">
+            📊 {{
+                t.subtareas
+                | selectattr("estado", "equalto", "done")
+                | list
+                | length
+            }} / {{ t.subtareas|length }} subtareas
+        </div>
+        {% endif %}
+
+        <div style="margin-top:6px">
+            <a href="/tarea/{{ t.id }}">✏ Abrir</a>
+        </div>
+
+    </div>
+    {% else %}
+        <i>Vacío</i>
+    {% endfor %}
+</div>
+
+{% endfor %}
+</div>
+
+{% endblock %}

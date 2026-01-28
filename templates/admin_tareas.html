@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2>🛠️ Panel Admin — Todas las tareas</h2>
+
+<!-- =========================
+     ACCIONES
+========================= -->
+<div style="margin-bottom:15px">
+    <a href="/admin/tareas/export?{{ request.query_string.decode() }}"
+       style="padding:8px 14px; background:#0052cc; color:white; border-radius:6px; text-decoration:none">
+        📤 Exportar a Excel
+    </a>
+</div>
+
+<!-- =========================
+     FILTROS
+========================= -->
+<form method="GET"
+      style="display:flex; gap:15px; flex-wrap:wrap; margin-bottom:20px">
+
+    <select name="usuario">
+        <option value="">Todos los usuarios</option>
+        {% for u in usuarios %}
+            <option value="{{ u.id }}"
+                {% if request.args.get("usuario") == u.id|string %}selected{% endif %}>
+                {{ u.username }}
+            </option>
+        {% endfor %}
+    </select>
+
+    <select name="proyecto">
+        <option value="">Todos los proyectos</option>
+        {% for p in proyectos %}
+            <option value="{{ p.id }}"
+                {% if request.args.get("proyecto") == p.id|string %}selected{% endif %}>
+                {{ p.nombre }}
+            </option>
+        {% endfor %}
+    </select>
+
+    <select name="estado">
+        <option value="">Todos los estados</option>
+        <option value="todo" {% if request.args.get("estado")=="todo" %}selected{% endif %}>Por hacer</option>
+        <option value="doing" {% if request.args.get("estado")=="doing" %}selected{% endif %}>En curso</option>
+        <option value="review" {% if request.args.get("estado")=="review" %}selected{% endif %}>En revisión</option>
+        <option value="done" {% if request.args.get("estado")=="done" %}selected{% endif %}>Finalizado</option>
+    </select>
+
+    <label>
+        <input type="checkbox" name="bloqueadas"
+               {% if request.args.get("bloqueadas") %}checked{% endif %}>
+        Solo bloqueadas
+    </label>
+
+    <label>
+        <input type="checkbox" name="vencidas"
+               {% if request.args.get("vencidas") %}checked{% endif %}>
+        Solo vencidas
+    </label>
+
+    <button>Filtrar</button>
+</form>
+
+<!-- =========================
+     TABLA DE TAREAS
+========================= -->
+
+<table border="1" cellpadding="8" cellspacing="0" width="100%">
+    <tr style="background:#f3f4f6">
+        <th>ID</th>
+        <th>Tarea</th>
+        <th>Proyecto</th>
+        <th>Asignado</th>
+        <th>Estado</th>
+        <th>Prioridad</th>
+        <th>⏱ Tiempo</th>
+        <th>Bloqueada</th>
+        <th>Acciones</th>
+    </tr>
+
+    {% for t in tareas %}
+    <tr>
+        <td>{{ t.id }}</td>
+
+        <td>
+            <b>{{ t.titulo }}</b><br>
+            <small>{{ t.descripcion or "" }}</small>
+        </td>
+
+        <td>{{ t.proyecto.nombre }}</td>
+
+        <!-- 👤 REASIGNAR USUARIO -->
+        <td>
+            <form method="POST" action="/admin/reasignar/{{ t.id }}">
+                <select name="usuario_id" onchange="this.form.submit()">
+                    <option value="">Sin asignar</option>
+                    {% for u in usuarios %}
+                        <option value="{{ u.id }}"
+                            {% if t.usuario_id == u.id %}selected{% endif %}>
+                            {{ u.username }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </form>
+        </td>
+
+        <td>{{ t.estado }}</td>
+        <td>{{ t.prioridad }}</td>
+
+        <!-- ⏱ TIEMPO TRABAJADO -->
+        <td style="font-size:13px">
+            {% if t.tiempos and t.tiempo_total_segundos() > 0 %}
+                <b>{{ t.tiempo_total_legible() }}</b>
+                <div style="color:#555; margin-top:4px">
+                    {% for user, segundos in t.tiempo_por_usuario().items() %}
+                        {{ user }}:
+                        {{ (segundos // 3600) }}h {{ ((segundos % 3600) // 60) }}m<br>
+                    {% endfor %}
+                </div>
+            {% else %}
+                —
+            {% endif %}
+        </td>
+
+        <td>
+            {% if t.bloqueada %}
+                🔒 Sí
+            {% else %}
+                —
+            {% endif %}
+        </td>
+
+        <td>
+            <a href="/tarea/{{ t.id }}">✏ Abrir</a> |
+            <a href="/proyecto/{{ t.proyecto_id }}">📋 Proyecto</a>
+        </td>
+    </tr>
+    {% else %}
+    <tr>
+        <td colspan="9">No hay tareas</td>
+    </tr>
+    {% endfor %}
+</table>
+
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2>📋 Mis tareas</h2>
+
+{% for t in tareas %}
+<div class="card">
+    <b>{{ t.titulo }}</b><br>
+    Estado: {{ t.estado }}<br>
+    Prioridad: {{ t.prioridad }}<br>
+    ⏱ {{ t.tiempo_total_legible() }}<br>
+    <a href="/tarea/{{ t.id }}">Abrir</a>
+</div>
+{% else %}
+<i>No tenés tareas asignadas</i>
+{% endfor %}
+
+{% endblock %}

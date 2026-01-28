@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2>📊 Métricas Jira IT</h2>
+
+<p><b>Tareas vencidas:</b> <span id="vencidas"></span></p>
+
+<canvas id="estadoChart" height="100"></canvas>
+<br>
+<canvas id="usuarioChart" height="100"></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+fetch("/api/metricas")
+.then(r => r.json())
+.then(data => {
+
+    document.getElementById("vencidas").innerText = data.vencidas
+
+    const estados = data.por_estado.map(x => x.estado)
+    const totales = data.por_estado.map(x => x.total)
+
+    new Chart(document.getElementById("estadoChart"), {
+        type: "bar",
+        data: {
+            labels: estados,
+            datasets: [{
+                label: "Tareas por estado",
+                data: totales
+            }]
+        }
+    })
+
+    const usuarios = data.por_usuario.map(x => x.usuario)
+    const totalesU = data.por_usuario.map(x => x.total)
+
+    new Chart(document.getElementById("usuarioChart"), {
+        type: "bar",
+        data: {
+            labels: usuarios,
+            datasets: [{
+                label: "Tareas por usuario",
+                data: totalesU
+            }]
+        }
+    })
+})
+</script>
+
+{% endblock %}

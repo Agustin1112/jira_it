@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+.card { background:#fff; padding:12px; border-radius:8px; border:1px solid #ddd; margin-bottom:12px; }
+.badge { padding:4px 10px; border-radius:12px; font-size:12px; font-weight:600; border:none; }
+
+.sub-board { display:flex; gap:16px; margin-top:12px; }
+.sub-columna { width:33%; background:#f9fafb; border-radius:8px; padding:10px; min-height:120px; }
+.sub-columna h4 { margin-bottom:8px; }
+
+.subtarea-card {
+    background:white; border:1px solid #ddd; border-radius:8px;
+    padding:10px; margin-bottom:6px; cursor:grab;
+    transition: box-shadow .15s ease, transform .15s ease;
+}
+.subtarea-card.dragging {
+    opacity:.8; transform:scale(1.03);
+    box-shadow:0 8px 20px rgba(0,0,0,.15); cursor:grabbing;
+}
+.placeholder { height:40px; background:#e5e7eb; border-radius:6px; margin-bottom:6px; }
+.sub-vacio { display:none; font-style:italic; color:#6b7280; }
+
+.bloqueo-box {
+    background:#fef2f2;
+    border:1px solid #fecaca;
+    color:#b91c1c;
+    padding:8px;
+    border-radius:6px;
+    font-size:13px;
+    margin-bottom:10px;
+}
+</style>
+
+<h2>🧩 {{ tarea.titulo }}</h2>
+
+{% if tarea.esta_bloqueada() %}
+<div class="bloqueo-box">
+🔒 Esta tarea está bloqueada por:
+{% for b in tarea.tareas_que_me_bloquean() %}
+    <b>{{ b.titulo }}</b>{% if not loop.last %}, {% endif %}
+{% endfor %}
+</div>
+{% endif %}
+
+<div style="display:flex; gap:30px">
+<div style="flex:3">
+
+<!-- ========================= FORM TAREA ========================= -->
+<form method="POST">
+<input name="titulo" value="{{ tarea.titulo }}" style="font-size:22px; width:100%; border:none; font-weight:bold">
+<textarea name="descripcion" style="width:100%; height:80px">{{ tarea.descripcion }}</textarea>
+
+<div class="card" style="max-width:340px">
+
+<label>Asignado</label>
+<select name="usuario_id" style="width:100%">
+{% for u in usuarios %}
+<option value="{{ u.id }}" {% if tarea.usuario_id==u.id %}selected{% endif %}>{{ u.username }}</option>
+{% endfor %}
+</select>
+
+<label>Estado</label>
+<select name="estado" style="width:100%">
+<option value="todo" {% if tarea.estado=="todo" %}selected{% endif %}>Por hacer</option>
+<option value="doing" {% if tarea.estado=="doing" %}selected{% endif %}>En curso</option>
+<option value="review" {% if tarea.estado=="review" %}selected{% endif %}>En revisión</option>
+<option value="done" {% if tarea.estado=="done" %}selected{% endif %}>Finalizado</option>
+</select>
+
+<label>Prioridad</label>
+<select name="prioridad" style="width:100%">
+<option value="baja" {% if tarea.prioridad=="baja" %}selected{% endif %}>Baja</option>
+<option value="media" {% if tarea.prioridad=="media" %}selected{% endif %}>Media</option>
+<option value="alta" {% if tarea.prioridad=="alta" %}selected{% endif %}>Alta</option>
+</select>
+
+<label>Fecha límite</label>
+<input type="date" name="fecha_limite" value="{{ tarea.fecha_limite }}" style="width:100%">
+<br><br>
+<button style="width:100%">Guardar cambios</button>
+</div>
+</form>
+
+<hr>
+
+<!-- 🔗 DEPENDENCIAS -->
+<h3>🔗 Dependencias</h3>
+
+<form method="POST" action="/tarea/{{ tarea.id }}/bloquear">
+    <select name="tarea_origen_id" required>
+        <option value="">Esta tarea depende de…</option>
+        {% for otra in tarea.proyecto.tareas %}
+            {% if otra.id != tarea.id %}
+            <option value="{{ otra.id }}">{{ otra.titulo }}</option>
+            {% endif %}
+        {% endfor %}
+    </select>
+    <button>➕ Agregar</button>
+</form>
+
+{% if tarea.bloqueada_por %}
+<div style="margin-top:8px"><b>🔒 Bloqueada por:</b>
+{% for d in tarea.bloqueada_por %}
+<div>{{ d.tarea_origen.titulo }}</div>
+{% endfor %}
+</div>
+{% endif %}
+
+{% if tarea.bloquea_a %}
+<div style="margin-top:8px"><b>🚧 Esta tarea bloquea:</b>
+{% for d in tarea.bloquea_a %}
+<div>{{ d.tarea_destino.titulo }}</div>
+{% endfor %}
+</div>
+{% endif %}
+
+<hr>
+
+<!-- ⏱ TIEMPO -->
+<h3>⏱ Tiempo trabajado</h3>
+<div class="card">
+<b>Total:</b> {{ tarea.tiempo_total_legible() }}
+{% if tarea.tiene_timer_activo(current_user.id) %}
+<a href="/tarea/{{ tarea.id }}/stop">⏹ Detener</a>
+{% else %}
+<a href="/tarea/{{ tarea.id }}/start">▶ Iniciar</a>
+{% endif %}
+</div>
+
+<hr>
+
+<!-- 📊 SUBTAREAS PROGRESO -->
+<h3>Subtareas</h3>
+<div style="margin-bottom:6px">📊 <b id="subtareas-progreso">0 / 0</b></div>
+<div style="background:#e5e7eb; height:8px; border-radius:6px; overflow:hidden;">
+<div id="subtareas-barra" style="height:100%; width:0%; background:#22c55e;"></div>
+</div>
+
+<div class="sub-board">
+{% for estado, titulo in {"todo":"📝 Por hacer","doing":"⚙ En curso","done":"✅ Hecho"}.items() %}
+<div class="sub-columna" data-estado="{{ estado }}">
+<h4>{{ titulo }}</h4>
+<div class="subtareas-list">
+{% for s in subtareas if s.estado == estado %}
+<div class="subtarea-card" draggable="true" data-id="{{ s.id }}">{{ s.titulo }}</div>
+{% endfor %}
+</div>
+<i class="sub-vacio">Vacío</i>
+</div>
+{% endfor %}
+</div>
+
+<form method="POST" action="/agregar_subtarea/{{ tarea.id }}" style="margin-top:10px">
+<input name="titulo" placeholder="Nueva subtarea…" required>
+<button>➕</button>
+</form>
+
+<hr>
+
+<h3>Comentarios</h3>
+{% for c in comentarios %}
+<div class="card"><b>{{ c.usuario.username }}</b> – {{ c.fecha.strftime("%d/%m %H:%M") }}<br>{{ c.texto }}</div>
+{% else %}<i>No hay comentarios</i>{% endfor %}
+
+<hr>
+
+<h3>Historial</h3>
+{% for a in actividades %}
+<div style="font-size:13px; color:#555">{{ a.fecha.strftime("%d/%m %H:%M") }} – {{ a.descripcion }}</div>
+{% else %}<i>No hay actividad</i>{% endfor %}
+
+</div>
+</div>
+
+<script>
+let dragged=null;
+const placeholder=document.createElement("div");
+placeholder.className="placeholder";
+
+function actualizarVacios(){
+document.querySelectorAll(".sub-columna").forEach(col=>{
+const cards=col.querySelectorAll(".subtarea-card").length;
+col.querySelector(".sub-vacio").style.display=cards===0?"block":"none";
+});
+}
+
+function actualizarProgreso(){
+const total=document.querySelectorAll(".subtarea-card").length;
+const done=document.querySelectorAll(".sub-columna[data-estado='done'] .subtarea-card").length;
+document.getElementById("subtareas-progreso").innerText=`${done} / ${total}`;
+document.getElementById("subtareas-barra").style.width=total?(done/total*100)+"%":"0%";
+}
+
+document.querySelectorAll(".subtarea-card").forEach(card=>{
+card.addEventListener("dragstart",()=>{dragged=card; card.classList.add("dragging"); setTimeout(()=>card.style.display="none",0);});
+card.addEventListener("dragend",()=>{card.classList.remove("dragging"); card.style.display="block"; placeholder.remove(); dragged=null;});
+});
+
+document.querySelectorAll(".sub-columna").forEach(col=>{
+col.addEventListener("dragover",e=>{
+e.preventDefault();
+const after=getAfter(col,e.clientY);
+if(!after) col.appendChild(placeholder); else col.insertBefore(placeholder,after);
+});
+col.addEventListener("drop",e=>{
+e.preventDefault();
+if(!dragged) return;
+col.insertBefore(dragged,placeholder);
+placeholder.remove();
+fetch("/api/reordenar_subtareas",{method:"POST",headers:{ "Content-Type":"application/json" },body:JSON.stringify({
+estado:col.dataset.estado,
+orden:[...col.querySelectorAll(".subtarea-card")].map((el,i)=>({id:parseInt(el.dataset.id),orden:i}))
+})});
+actualizarVacios(); actualizarProgreso();
+});
+});
+
+function getAfter(container,y){
+const els=[...container.querySelectorAll(".subtarea-card:not(.dragging)")];
+return els.reduce((closest,el)=>{
+const box=el.getBoundingClientRect();
+const offset=y-box.top-box.height/2;
+if(offset<0 && offset>closest.offset){return{offset,element:el}} return closest;
+},{offset:-Infinity}).element;
+}
+
+actualizarVacios();
+actualizarProgreso();
+</script>
+
+{% endblock %}
